@@ -1,10 +1,10 @@
 # All in One Hotel
 
 A hotel website for a (fictional) hotel in Lakeside, Pokhara, where guests can book a room, an adventure
-or a meal in one place. It is a redesign of the front end of my BSc final-year project
-([7sem-project](https://github.com/subarna007/7sem-project), PHP and MySQL).
+or a meal in one place. It is a redesign of the front end of my BSc final-year project,
+which was built with PHP and MySQL.
 
-**Live demo:** [subarna007.github.io/personalwebsite/projects/hotel](https://subarna007.github.io/personalwebsite/projects/hotel/)
+**Live demo:** [subarnadahal007.com.np/projects/hotel](https://subarnadahal007.com.np/projects/hotel/)
 
 ## What you can do
 
