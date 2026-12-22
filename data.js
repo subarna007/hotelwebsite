@@ -77,11 +77,11 @@ const FOOD = [
 ];
 
 const PACKAGES = [
-  { id: "silver", name: "Silver", nights: 2, price: 5500, img: "img/rooms/double.jpg",
+  { id: "silver", name: "Silver", nights: 2, price: 5500, img: "img/adventures/campfire.jpg",
     includes: ["2 nights in a Double Room", "Breakfast every day", "Campfire evening for two"] },
-  { id: "gold", name: "Gold", nights: 3, price: 14500, img: "img/rooms/queen.jpg", popular: true,
+  { id: "gold", name: "Gold", nights: 3, price: 14500, img: "img/adventures/paragliding.jpg", popular: true,
     includes: ["3 nights in a Deluxe Queen", "Breakfast and dinner every day", "Paragliding for two", "Airport pick-up"] },
-  { id: "platinum", name: "Platinum", nights: 4, price: 32000, img: "img/rooms/king.jpg",
+  { id: "platinum", name: "Platinum", nights: 4, price: 32000, img: "img/adventures/helicopterride.jpg",
     includes: ["4 nights in the King Suite", "All meals", "Paragliding and rafting for two", "Mountain helicopter ride for two", "Airport pick-up and drop"] },
 ];
 

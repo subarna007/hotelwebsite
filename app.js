@@ -17,6 +17,7 @@ const store = {
 };
 let bookings = store.get("aioh-bookings", []);
 let order = store.get("aioh-order", {});
+let saved = store.get("aioh-saved", []);   // wishlist, e.g. "room:king"
 const saveBookings = () => { store.set("aioh-bookings", bookings); updateTripCount(); };
 const saveOrder = () => store.set("aioh-order", order);
 
@@ -60,31 +61,127 @@ function amenityChips(list) {
   return `<div class="chips">${list.map((a) => `<span class="chip">${esc(a)}</span>`).join("")}</div>`;
 }
 
+/* line icons, drawn like the rest of the site */
+const ICONS = {
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>',
+  shower: '<path d="M4 20V8a4 4 0 0 1 8 0M10 8h6M12 12v1M15 12v1M18 12v1M12 16v1M15 16v1M18 16v1"/>',
+  tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
+  snow: '<path d="M12 2v20M4.9 6.5l14.2 11M4.9 17.5l14.2-11M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+  bath: '<path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM6 12V5a2 2 0 0 1 4 0M7 20l-1 2M17 20l1 2"/>',
+  view: '<path d="M2 20l7-11 4 6 3-4 6 9zM16 6.5a1.5 1.5 0 1 0 0-.01"/>',
+  balcony: '<path d="M4 21V10M20 21V10M2 10h20M8 10v11M12 10v11M16 10v11M2 21h20M7 10V5a5 5 0 0 1 10 0v5"/>',
+  cup: '<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 2v3M12 2v3"/>',
+  desk: '<path d="M3 8h18M5 8v12M19 8v12M5 13h6M11 8v12"/>',
+  fridge: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M6 10h12M9 5v2M9 13v3"/>',
+  space: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  sofa: '<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2zM5 18v2M19 18v2"/>',
+  check: '<path d="M4 12l5 5L20 6"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9.3-9.2C1.6 7.6 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.4 3.1 4.3 6.3C19.5 15.4 12 20 12 20z"/>',
+  bed: '<path d="M3 19V6M3 14h18v5M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01"/>',
+  mountain: '<path d="M2 20l7-13 4 7 2-3 7 9z"/>',
+  food: '<path d="M7 2v8a3 3 0 0 0 3 3v9M7 2v6M10 2v6M13 2v6M18 22V2c-2 1-3 4-3 8h3"/>',
+  gift: '<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1s4 1 6 1c2 0 6 2 6-1s-4-3-6 1"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  child: '<circle cx="12" cy="5" r="2.5"/><path d="M8 22l1-8-3-3 3-3h6l3 3-3 3 1 8"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  pin: '<path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+};
+const icon = (name, cls = "ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.check}</svg>`;
+const AMENITY_ICON = {
+  "Wi-Fi": "wifi", "Hot shower": "shower", "Desk": "desk", "Work desk": "desk", "Tea and coffee": "cup", "Private balcony": "balcony",
+  "Garden view": "view", "Air conditioning": "snow", "Smart TV": "tv", "Mini fridge": "fridge", "Extra space": "space",
+  "Bathtub": "bath", "Lake view": "view", "Lounge area": "sofa",
+};
+
+/* wishlist (the heart on each card) */
+const isSaved = (key) => saved.includes(key);
+function heartBtn(key, name) {
+  const on = isSaved(key);
+  return `<button type="button" class="heart ${on ? "on" : ""}" data-save="${key}" aria-pressed="${on}" aria-label="${on ? "Remove" : "Save"} ${esc(name)} ${on ? "from" : "to"} your list">${icon("heart")}</button>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-save]");
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const key = b.dataset.save;
+  saved = isSaved(key) ? saved.filter((k) => k !== key) : [key, ...saved];
+  store.set("aioh-saved", saved);
+  const on = isSaved(key);
+  document.querySelectorAll(`[data-save="${key}"]`).forEach((x) => { x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+  toast(on ? "Saved to your list (see My bookings)" : "Removed from your list");
+  if (location.hash.startsWith("#/trips")) render();
+}, true);
+
+/* guest stepper used in the search bar and the booking box */
+function guestPicker(id, value, max) {
+  return `
+    <div class="guests" data-guests="${id}" data-max="${max}">
+      <button type="button" class="guests-btn" aria-expanded="false" aria-controls="${id}-pop" id="${id}">${value} ${value > 1 ? "guests" : "guest"}</button>
+      <div class="guests-pop" id="${id}-pop" hidden>
+        <div class="stepper">
+          <div><b>Guests</b><span class="meta">Children under 6 stay free</span></div>
+          <div class="step"><button type="button" data-step="-1" aria-label="Fewer guests">−</button><output>${value}</output><button type="button" data-step="1" aria-label="More guests">+</button></div>
+        </div>
+      </div>
+      <input type="hidden" value="${value}">
+    </div>`;
+}
+function bindGuestPickers(onChange) {
+  document.querySelectorAll("[data-guests]").forEach((g) => {
+    const btn = g.querySelector(".guests-btn"), pop = g.querySelector(".guests-pop"), input = g.querySelector("input"), out = g.querySelector("output");
+    const max = +g.dataset.max;
+    const set = (v) => {
+      v = Math.max(1, Math.min(max, v));
+      input.value = v; out.textContent = v;
+      btn.textContent = `${v} ${v > 1 ? "guests" : "guest"}`;
+      g.querySelector('[data-step="-1"]').disabled = v <= 1;
+      g.querySelector('[data-step="1"]').disabled = v >= max;
+      if (onChange) onChange(v);
+    };
+    btn.addEventListener("click", () => { pop.hidden = !pop.hidden; btn.setAttribute("aria-expanded", !pop.hidden); });
+    pop.addEventListener("click", (e) => { const s = e.target.closest("[data-step]"); if (s) set(+input.value + +s.dataset.step); });
+    document.addEventListener("click", (e) => { if (!g.contains(e.target)) { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); } });
+    set(+input.value);
+  });
+}
+const guestValue = (id) => +document.querySelector(`[data-guests="${id}"] input`).value;
+
+// keep check-out after check-in: move it on when check-in passes it
+function linkDates(inId, outId, after) {
+  const a = $("#" + inId), b = $("#" + outId);
+  const sync = () => {
+    if (!a.value) return;
+    const min = iso(addDays(new Date(a.value + "T12:00"), 1));
+    b.min = min;
+    if (!b.value || b.value < min) b.value = iso(addDays(new Date(a.value + "T12:00"), Math.max(1, nights(search.checkin, search.checkout))));
+    if (after) after();
+  };
+  a.addEventListener("change", sync);
+  b.addEventListener("change", () => after && after());
+  sync();
+}
+
 /* ---------- pages ---------- */
 function home() {
-  const featured = ROOMS.filter((r) => ["balcony", "queen", "king"].includes(r.id));
+  const featured = ROOMS.filter((r) => ["balcony", "family", "singledeluxe", "doubledeluxe"].includes(r.id));
   return `
   <section class="hero">
-    <img class="hero-img" src="img/adventures/abctrek.jpg" alt="Annapurna Base Camp with snow-covered peaks">
     <div class="wrap hero-inner">
-      <h1>Stay, eat and explore from one front desk</h1>
-      <p>Rooms by the lake in Pokhara, Nepali food from our kitchen, and paragliding, rafting or a trek to Annapurna booked in the same place.</p>
+      <div class="hero-copy">
+        <h1>Sleep by the lake. Leave for the mountains.</h1>
+        <p>Rooms in Lakeside, Pokhara, with a Nepali kitchen downstairs and paragliding, rafting and Annapurna treks booked at the same desk.</p>
+      </div>
+      <figure class="hero-photo"><img src="img/adventures/abctrek.jpg" width="750" height="420" alt="The Namaste sign at Annapurna Base Camp, below snow-covered peaks"><figcaption>Annapurna Base Camp, 4,130 m</figcaption></figure>
       ${searchCard("stay")}
     </div>
   </section>
 
   <section class="section">
-    <div class="wrap strip">
-      <a href="#/stay"><b>8 room types</b><span>From NPR 1,000 a night, for one to four guests.</span></a>
-      <a href="#/adventures"><b>8 adventures</b><span>Paragliding, rafting, safari and the Annapurna trek.</span></a>
-      <a href="#/dining"><b>Our kitchen</b><span>Momo, khana sets, pizza and coffee, ordered to your room.</span></a>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top:0">
     <div class="wrap">
-      <div class="section-head"><div><h2>Rooms guests book most</h2><p>Prices per night, taxes included.</p></div><a class="link" href="#/stay">See all rooms</a></div>
-      <div class="grid">${featured.map(roomCard).join("")}</div>
+      <div class="section-head"><div><h2>Rooms</h2><p>Prices per night, taxes included. Totals are for ${nights(search.checkin, search.checkout)} nights.</p></div><a class="link" href="#/stay">See all rooms</a></div>
+      <div class="grid four">${featured.map(roomCard).join("")}</div>
     </div>
   </section>
 
@@ -92,6 +189,15 @@ function home() {
     <div class="wrap">
       <div class="section-head"><div><h2>Adventures from the hotel</h2><p>Pick-up and drop-off from reception.</p></div><a class="link" href="#/adventures">All adventures</a></div>
       <div class="grid four">${ADVENTURES.slice(0, 4).map(advCard).join("")}</div>
+    </div>
+  </section>
+
+  <section class="section kitchen">
+    <div class="wrap">
+      <div class="section-head"><div><h2>From the kitchen</h2><p>Ordered to your room or your table.</p></div><a class="link" href="#/dining">Full menu</a></div>
+      <ul class="menu-row">${["thakali", "jholmomo", "chimomo", "latte"].map((id) => FOOD.find((f) => f.id === id)).map((f) => `
+        <li><a href="#/dining"><img src="${f.img}" alt="" loading="lazy"><b>${esc(f.name)}</b><span>${rs(f.price)}</span></a></li>`).join("")}
+      </ul>
     </div>
   </section>
 
@@ -103,27 +209,28 @@ function home() {
   </section>`;
 }
 
-function searchCard(active) {
-  const tab = (id, label) => `<button type="button" class="tab" role="tab" aria-selected="${active === id}" data-tab="${id}">${label}</button>`;
+function searchCard(active, compact = false) {
+  const tab = (id, label, ic) => `<button type="button" class="tab" role="tab" aria-selected="${active === id}" data-tab="${id}">${icon(ic)}${label}</button>`;
+  const go = (label) => `<button class="btn go" type="submit" aria-label="${label}">${icon("search")}<span>${label}</span></button>`;
   return `
-  <form class="search" id="search-form" role="search">
-    <div class="tabs" role="tablist">${tab("stay", "Rooms")}${tab("adventures", "Adventures")}${tab("dining", "Dining")}</div>
+  <form class="search ${compact ? "compact" : ""}" id="search-form" role="search">
+    ${compact ? "" : `<div class="tabs" role="tablist">${tab("stay", "Rooms", "bed")}${tab("adventures", "Adventures", "mountain")}${tab("dining", "Dining", "food")}</div>`}
     <div class="search-row" data-panel="stay" ${active === "stay" ? "" : "hidden"}>
       <div class="field"><label for="s-in">Check-in</label><input id="s-in" type="date" value="${search.checkin}" min="${iso(today())}" required></div>
       <div class="field"><label for="s-out">Check-out</label><input id="s-out" type="date" value="${search.checkout}" min="${iso(addDays(today(), 1))}" required></div>
-      <div class="field"><label for="s-guests">Guests</label><select id="s-guests">${[1, 2, 3, 4].map((n) => `<option ${n == search.guests ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      <div class="field"><label for="s-type">Room type</label><select id="s-type"><option value="">Any</option>${ROOMS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select></div>
-      <button class="btn" type="submit">Search rooms</button>
+      <div class="field"><label for="s-guests">Who</label>${guestPicker("s-guests", search.guests, 4)}</div>
+      ${compact ? "" : `<div class="field"><label for="s-type">Room type</label><select id="s-type"><option value="">Any room</option>${ROOMS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select></div>`}
+      ${go(compact ? "Update" : "Search")}
     </div>
     <div class="search-row" data-panel="adventures" ${active === "adventures" ? "" : "hidden"}>
       <div class="field" style="grid-column: span 2"><label for="s-adv">What do you want to do?</label><input id="s-adv" placeholder="e.g. rafting, trek, Chitwan"></div>
       <div class="field"><label for="s-level">Difficulty</label><select id="s-level"><option value="">Any</option><option>Easy</option><option>Moderate</option><option>Hard</option></select></div>
       <div class="field"><label for="s-budget">Budget per person</label><select id="s-budget"><option value="">Any</option><option value="3000">Up to NPR 3,000</option><option value="5000">Up to NPR 5,000</option></select></div>
-      <button class="btn" type="submit">Find adventures</button>
+      ${go("Search")}
     </div>
     <div class="search-row" data-panel="dining" ${active === "dining" ? "" : "hidden"}>
       <div class="field" style="grid-column: span 4"><label for="s-food">Search the menu</label><input id="s-food" placeholder="e.g. momo, latte, khana set"></div>
-      <button class="btn" type="submit">Search menu</button>
+      ${go("Search")}
     </div>
   </form>`;
 }
@@ -131,7 +238,9 @@ function searchCard(active) {
 function bindSearchCard() {
   const form = $("#search-form");
   if (!form) return;
-  let active = form.querySelector('[aria-selected="true"]').dataset.tab;
+  let active = form.querySelector('[aria-selected="true"]')?.dataset.tab || "stay";
+  bindGuestPickers();
+  linkDates("s-in", "s-out");
   form.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
     active = t.dataset.tab;
     form.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === t));
@@ -142,8 +251,9 @@ function bindSearchCard() {
     if (active === "stay") {
       const ci = $("#s-in").value, co = $("#s-out").value;
       if (!ci || !co || nights(ci, co) < 1) { toast("Check-out must be after check-in."); return; }
-      Object.assign(search, { checkin: ci, checkout: co, guests: +$("#s-guests").value });
-      const type = $("#s-type").value;
+      Object.assign(search, { checkin: ci, checkout: co, guests: guestValue("s-guests") });
+      const type = $("#s-type")?.value;
+      if (form.classList.contains("compact")) { render(); toast("Dates updated"); return; }
       location.hash = type ? `#/room/${type}` : "#/stay";
     } else if (active === "adventures") {
       const q = new URLSearchParams({ q: $("#s-adv").value.trim(), level: $("#s-level").value, max: $("#s-budget").value });
@@ -156,15 +266,20 @@ function bindSearchCard() {
 
 function roomCard(r) {
   const left = unitsLeft(r, search.checkin, search.checkout);
-  const avail = left === 0 ? `<span class="chip warn">Sold out for your dates</span>` : left <= 2 ? `<span class="chip warn">Only ${left} left</span>` : `<span class="chip ok">Available</span>`;
+  const n = nights(search.checkin, search.checkout);
+  const badge = left === 0 ? `<span class="badge-img warn">Sold out for your dates</span>`
+    : left <= 2 ? `<span class="badge-img warn">Only ${left} left</span>`
+    : r.id === "queen" ? `<span class="badge-img">Most booked</span>` : "";
   return `
   <article class="card">
-    <a href="#/room/${r.id}"><img class="card-img" src="${r.img}" alt="${esc(r.name)}" loading="lazy"></a>
+    <div class="media">
+      <a href="#/room/${r.id}" tabindex="-1" aria-hidden="true"><img class="card-img" src="${r.img}" alt="" loading="lazy"></a>
+      ${badge}${heartBtn("room:" + r.id, r.name)}
+    </div>
     <div class="card-body">
-      <h3><a href="#/room/${r.id}" style="text-decoration:none">${esc(r.name)}</a></h3>
+      <h3><a href="#/room/${r.id}" class="stretch">${esc(r.name)}</a></h3>
       <div class="meta">${r.beds} · up to ${r.guests} ${r.guests > 1 ? "guests" : "guest"} · ${r.size} m²</div>
-      ${avail}
-      <div class="card-foot"><div class="price">${rs(r.price)} <small>/ night</small></div><a class="btn small" href="#/room/${r.id}">View</a></div>
+      <div class="price-line"><span class="price">${rs(r.price)}</span> <span class="meta">night</span>${n > 0 ? ` <span class="meta">· <u>${rs(r.price * n)} total</u></span>` : ""}</div>
     </div>
   </article>`;
 }
@@ -173,11 +288,15 @@ function advCard(a) {
   const dur = a.days ? `${a.days} days` : `${a.hours} hours`;
   return `
   <article class="card">
-    <img class="card-img" src="${a.img}" alt="${esc(a.name)}" loading="lazy">
+    <div class="media">
+      <img class="card-img" src="${a.img}" alt="${esc(a.name)}" loading="lazy">
+      <span class="badge-img">${a.level}</span>${heartBtn("adv:" + a.id, a.name)}
+    </div>
     <div class="card-body">
       <h3>${esc(a.name)}</h3>
-      <div class="meta">${esc(a.place)} · ${dur} · ${a.level}</div>
-      <div class="card-foot"><div class="price">${rs(a.price)} <small>/ person</small></div><button class="btn small" data-book-adv="${a.id}">Book</button></div>
+      <div class="meta">${esc(a.place)} · ${dur}</div>
+      <p class="blurb">${esc(a.text)}</p>
+      <div class="card-foot"><div class="price">${rs(a.price)} <small>/ person</small></div><button class="btn small ghost" data-book-adv="${a.id}">Book</button></div>
     </div>
   </article>`;
 }
@@ -185,8 +304,10 @@ function advCard(a) {
 function pkgCard(p) {
   return `
   <article class="card pkg ${p.popular ? "popular" : ""}">
-    ${p.popular ? '<span class="ribbon">Most chosen</span>' : ""}
-    <img class="card-img" src="${p.img}" alt="${esc(p.name)} package room" loading="lazy">
+    <div class="media">
+      <img class="card-img" src="${p.img}" alt="${esc(p.name)} package room" loading="lazy">
+      ${p.popular ? '<span class="badge-img">Most chosen</span>' : ""}${heartBtn("pkg:" + p.id, p.name + " package")}
+    </div>
     <div class="card-body">
       <h3>${esc(p.name)}</h3>
       <div class="meta">${p.nights} nights for two people</div>
@@ -201,7 +322,8 @@ function stay() {
   return `
   <div class="wrap page-head">
     <h1>Rooms</h1>
-    <p>${fmtDate(search.checkin)} to ${fmtDate(search.checkout)} · ${nights(search.checkin, search.checkout)} nights · ${search.guests} ${search.guests > 1 ? "guests" : "guest"}. <a class="link" href="#/" >Change dates</a></p>
+    <p>${fmtDate(search.checkin)} to ${fmtDate(search.checkout)} · ${nights(search.checkin, search.checkout)} nights · ${search.guests} ${search.guests > 1 ? "guests" : "guest"}. Change them here:</p>
+    <div style="margin-top:14px">${searchCard("stay", true)}</div>
   </div>
   <div class="wrap listing">
     <form class="filters" id="filters" aria-label="Filter rooms">
@@ -240,40 +362,64 @@ function bindStay() {
   };
   $("#filters").addEventListener("change", run);
   $("#sort").addEventListener("change", run);
+  bindSearchCard();
   run();
 }
 
 /* room detail */
+// other photos on the room page are of the hotel and nearby, and say so
+const GALLERY = [
+  { img: "img/banner.jpg", cap: "Our rooms" },
+  { img: "img/foods/thakali.jpg", cap: "The restaurant" },
+  { img: "img/adventures/campfire.jpg", cap: "Garden campfire" },
+  { img: "img/adventures/paragliding.jpg", cap: "Sarangkot, 30 min away" },
+];
 function room(id) {
   const r = ROOMS.find((x) => x.id === id);
   if (!r) return notFound();
   return `
   <div class="wrap crumbs"><a href="#/">Home</a> / <a href="#/stay">Rooms</a> / ${esc(r.name)}</div>
+  <div class="wrap">
+    <div class="title-row">
+      <h1 class="room-title">${esc(r.name)}</h1>
+      ${heartBtn("room:" + r.id, r.name).replace('class="heart', 'class="heart inline')}
+    </div>
+    <div class="gallery">
+      <figure class="g-main"><img src="${r.img}" alt="${esc(r.name)}"></figure>
+      ${GALLERY.map((g) => `<figure><img src="${g.img}" alt="${esc(g.cap)}" loading="lazy"><figcaption>${esc(g.cap)}</figcaption></figure>`).join("")}
+    </div>
+  </div>
   <div class="wrap detail">
     <div>
-      <img class="detail-img" src="${r.img}" alt="${esc(r.name)}">
-      <h1>${esc(r.name)}</h1>
-      <p>${esc(r.text)}</p>
-      <div class="facts">
-        <div class="fact"><b>${r.guests}</b><span>guests</span></div>
-        <div class="fact"><b>${r.size} m²</b><span>room size</span></div>
-        <div class="fact"><b>${r.beds}</b><span>beds</span></div>
+      <h2 class="sub">${r.beds} in Lakeside, Pokhara</h2>
+      <div class="meta">Up to ${r.guests} ${r.guests > 1 ? "guests" : "guest"} · ${r.size} m² · ${r.units} rooms of this type</div>
+      <hr>
+      <div class="highlights">
+        <div>${icon("calendar", "ic big")}<div><b>Free cancellation</b><span>Up to 48 hours before you arrive.</span></div></div>
+        <div>${icon("clock", "ic big")}<div><b>Check-in from 1 pm</b><span>Check-out by 11 am, or 2 pm with late check-out.</span></div></div>
+        <div>${icon("child", "ic big")}<div><b>Children under 6 stay free</b><span>Cots on request at reception.</span></div></div>
       </div>
-      <h3 style="font-size:20px;margin-bottom:8px">In the room</h3>
-      ${amenityChips(r.amenities)}
-      <h3 style="font-size:20px;margin:24px 0 8px">Good to know</h3>
-      <p class="meta">Check-in from 1 pm, check-out by 11 am. Free cancellation up to 48 hours before arrival. Children under 6 stay free.</p>
+      <hr>
+      <p class="lead">${esc(r.text)}</p>
+      <hr>
+      <h3 class="block-h">What this room offers</h3>
+      <ul class="amenities">${r.amenities.map((a) => `<li>${icon(AMENITY_ICON[a] || "check")}${esc(a)}</li>`).join("")}</ul>
+      <hr>
+      <h3 class="block-h">Where you'll be</h3>
+      <p class="meta">${icon("pin")} ${esc(HOTEL.town)}, a short walk from Phewa Lake.</p>
+      <iframe class="map" title="Map of Lakeside, Pokhara" loading="lazy"
+        src="https://www.openstreetmap.org/export/embed.html?bbox=83.945%2C28.200%2C83.975%2C28.222&amp;layer=mapnik&amp;marker=28.2112%2C83.9590"></iframe>
     </div>
     <div class="book-box">
-      <div class="price">${rs(r.price)} <small>/ night</small></div>
-      <div class="two">
+      <div><span class="price">${rs(r.price)}</span> <span class="meta">night</span></div>
+      <div class="date-box">
         <div class="field"><label for="d-in">Check-in</label><input id="d-in" type="date" value="${search.checkin}" min="${iso(today())}"></div>
         <div class="field"><label for="d-out">Check-out</label><input id="d-out" type="date" value="${search.checkout}"></div>
+        <div class="field wide"><label for="d-guests">Guests</label>${guestPicker("d-guests", Math.min(search.guests, r.guests), r.guests)}</div>
       </div>
-      <div class="field"><label for="d-guests">Guests</label><select id="d-guests">${Array.from({ length: r.guests }, (_, i) => i + 1).map((n) => `<option ${n == Math.min(search.guests, r.guests) ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      <div id="d-avail" class="meta"></div>
       <button class="btn" id="d-book">Reserve</button>
-      <p class="meta" style="margin:0">You won't be charged: this is a demo.</p>
+      <p class="meta center">You won't be charged: this is a demo.</p>
+      <div id="d-avail"></div>
     </div>
   </div>`;
 }
@@ -283,14 +429,22 @@ function bindRoom(id) {
   const check = () => {
     const ci = $("#d-in").value, co = $("#d-out").value, n = nights(ci, co);
     const btn = $("#d-book");
-    if (!ci || !co || n < 1) { $("#d-avail").textContent = "Choose a check-out date after check-in."; btn.disabled = true; return; }
+    if (!ci || !co || n < 1) { $("#d-avail").innerHTML = `<p class="meta">Choose a check-out date after check-in.</p>`; btn.disabled = true; return; }
     const left = unitsLeft(r, ci, co);
-    $("#d-avail").innerHTML = left ? `<b>${left}</b> of ${r.units} rooms free for these dates · ${n} ${n > 1 ? "nights" : "night"}: <b>${rs(n * r.price)}</b>` : "Sold out for these dates. Try other dates.";
+    $("#d-avail").innerHTML = left
+      ? `<div class="breakdown">
+          <div><span><u>${rs(r.price)} × ${n} ${n > 1 ? "nights" : "night"}</u></span><span>${rs(n * r.price)}</span></div>
+          <div><span>Taxes and service</span><span>Included</span></div>
+          <div class="grand"><span>Total</span><span>${rs(n * r.price)}</span></div>
+          <p class="meta">${left <= 2 ? `<b class="hot">Only ${left} left</b> for these dates.` : `${left} of ${r.units} rooms free for these dates.`}</p>
+        </div>`
+      : `<p class="meta"><b class="hot">Sold out for these dates.</b> Try other dates.</p>`;
     btn.disabled = !left;
   };
-  ["d-in", "d-out"].forEach((i) => $("#" + i).addEventListener("change", check));
+  linkDates("d-in", "d-out", check);
+  bindGuestPickers();
   $("#d-book").addEventListener("click", () => {
-    Object.assign(search, { checkin: $("#d-in").value, checkout: $("#d-out").value, guests: +$("#d-guests").value });
+    Object.assign(search, { checkin: $("#d-in").value, checkout: $("#d-out").value, guests: guestValue("d-guests") });
     openRoomSheet(r);
   });
   check();
@@ -357,7 +511,7 @@ function bindDining() {
         <img class="card-img" src="${f.img}" alt="${esc(f.name)}" loading="lazy">
         <div class="card-body">
           <h3 style="font-size:18px">${esc(f.name)}</h3>
-          <div class="chips">${[f.cat, ...f.tags].map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>
+          <div class="chips">${f.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>
           <div class="card-foot"><div class="price">${rs(f.price)}</div><button class="btn small" data-add="${f.id}">Add</button></div>
         </div>
       </article>`).join("") : `<div class="empty" style="grid-column:1/-1">No dish matches "${esc(q)}".</div>`;
@@ -415,10 +569,22 @@ function placeOrder() {
 }
 
 /* my bookings */
+function savedCards() {
+  const cards = saved.map((k) => {
+    const [kind, id] = k.split(":");
+    if (kind === "room") { const r = ROOMS.find((x) => x.id === id); return r && roomCard(r); }
+    if (kind === "adv") { const a = ADVENTURES.find((x) => x.id === id); return a && advCard(a); }
+    if (kind === "pkg") { const p = PACKAGES.find((x) => x.id === id); return p && pkgCard(p); }
+  }).filter(Boolean);
+  return cards.length
+    ? `<div class="wrap section" style="padding-top:8px"><h2 class="block-h">Saved for later</h2><div class="grid four">${cards.join("")}</div></div>`
+    : "";
+}
 function trips() {
   return `
   <div class="wrap page-head"><h1>My bookings</h1><p>Saved in this browser only. Clearing your browser data removes them.</p></div>
-  <div class="wrap section" style="padding-top:24px">
+  ${savedCards()}
+  <div class="wrap section" style="padding-top:24px">${saved.length ? `<h2 class="block-h">Bookings</h2>` : ""}
     ${bookings.length ? bookings.map((b) => `
       <article class="trip">
         <img src="${b.img}" alt="">
